@@ -8,11 +8,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        if: hashFiles('pnpm-lock.yaml') != ''
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: npm
-      - run: npm ci
+      - run: {{PM_INSTALL}}
       - run: node scripts/kit/check-agents.mjs
       - run: node scripts/kit/check-spec.mjs
       - run: {{CHECK_TASK}}

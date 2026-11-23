@@ -7,14 +7,17 @@ const KIT = fileURLToPath(new URL("../../", import.meta.url));
 const src = (rel) => join(KIT, rel);
 const slug = (s) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
 
-export function defaultChecks(stack, tier) {
+const PM_INSTALL = { npm: "npm ci", pnpm: "pnpm install --frozen-lockfile", yarn: "yarn install --frozen-lockfile" };
+
+export function defaultChecks(stack, tier, env = { pm: "npm", tsRefs: false }) {
+  const pm = env.pm ?? "npm";
   if (stack === "python") return { task: "ruff check . && pyright && { pytest -q || [ $? -eq 5 ]; }", merge: "pytest -q || [ $? -eq 5 ]", release: "pytest -q -m smoke", checkScript: null };
-  const types = stack === "ts-vite" ? "tsc -b" : "tsc --noEmit";
+  const types = stack === "ts-vite" && env.tsRefs ? "tsc -b" : "tsc --noEmit";
   return {
-    task: "npm run check",
-    merge: "npm run build && npm run test:e2e",
-    release: "npm run lighthouse && npm run test:smoke",
-    checkScript: tier === "T1" ? `eslint . && ${types} && npm run build` : `eslint . && ${types} && vitest run --passWithNoTests`,
+    task: `${pm} run check`,
+    merge: `${pm} run build && ${pm} run test:e2e`,
+    release: `${pm} run lighthouse && ${pm} run test:smoke`,
+    checkScript: tier === "T1" ? `eslint . && ${types} && ${pm} run build` : `eslint . && ${types} && vitest run --passWithNoTests`,
   };
 }
 
@@ -30,7 +33,7 @@ function systemPlan(repo, d, opts) {
     else create.push({ path, from: src(from) });
   }
   if (existsSync(join(repo, ".gitignore"))) merge.push(".gitignore");
-  else create.push({ path: ".gitignore", content: d.children.map((c) => `/${c}/`).join("\n") + "\n" });
+  else create.push({ path: ".gitignore", content: "/*\n!/.gitignore\n!/AGENTS.md\n!/CLAUDE.md\n!/docs/\n!/.scratch/\n" });
   const notes = [];
   if (!d.git) notes.push("This system folder has no git repo: propose `git init` here (forced stop). The child repos stay separate and are ignored.");
   notes.push(`Then run adopt in each child: ${d.children.join(", ")}.`);
@@ -42,13 +45,14 @@ export function planAdopt(repo, opts) {
   if (d.children.length) return systemPlan(repo, d, opts);
   if (!d.stacks.length) throw new Error(`no stack detected in ${repo}: expected package.json with next or vite, or pyproject.toml / requirements.txt`);
   const stack = d.stacks[0];
-  const checks = defaultChecks(stack, opts.tier);
+  const checks = defaultChecks(stack, opts.tier, d);
   const pkg = readPackage(repo);
   const appName = slug(pkg?.name ?? basename(repo));
   const vars = {
     TIER: opts.tier, SINCE: opts.since, KIT_VERSION: opts.kitVersion, PROFILE: opts.profile, STACK: stack, APP_NAME: appName,
     CHECK_TASK: checks.task, CHECK_MERGE: checks.merge, CHECK_RELEASE: checks.release,
     DEV_PORT: stack === "ts-vite" ? "5173" : "3000",
+    PM_INSTALL: PM_INSTALL[d.pm],
   };
   const t2 = opts.tier !== "T1";
   const files = [
@@ -61,6 +65,7 @@ export function planAdopt(repo, opts) {
     [".githooks/pre-commit", "presets/common/pre-commit"],
   ];
   const ts = stack !== "python";
+  const statesPath = d.hasSrc ? "src/dev/States.tsx" : "dev/States.tsx";
   if (ts) {
     const appDir = existsSync(join(repo, "src", "app")) ? "src/app" : "app";
     files.push(
@@ -70,7 +75,7 @@ export function planAdopt(repo, opts) {
       ["playwright.config.ts", "presets/ts-web/playwright.config.ts"],
       ["e2e/states.spec.ts", "presets/ts-web/e2e/states.spec.ts"],
       ["e2e/smoke.spec.ts", "presets/ts-web/e2e/smoke.spec.ts"],
-      stack === "ts-next" ? [`${appDir}/(dev)/states/page.tsx`, "templates/states/next-page.tsx"] : ["src/dev/States.tsx", "templates/states/vite-states.tsx"],
+      stack === "ts-next" ? [`${appDir}/(dev)/states/page.tsx`, "templates/states/next-page.tsx"] : [statesPath, "templates/states/vite-states.tsx"],
     );
   } else {
     files.push(["ruff.toml", "presets/python/ruff.toml"], ["pyrightconfig.json", "presets/python/pyrightconfig.json"], [".github/workflows/ci.yml", "presets/python/ci.yml"]);
@@ -89,7 +94,7 @@ export function planAdopt(repo, opts) {
   if (!d.git) notes.push("No git repo: propose `git init` (forced stop). Pre-commit and CI need git.");
   notes.push("Enable the pre-commit hook: `git config core.hooksPath .githooks`.");
   if (ts) {
-    const scripts = { check: checks.checkScript, "test:e2e": "playwright test e2e/states.spec.ts", "test:smoke": "playwright test e2e/smoke.spec.ts", lighthouse: "lhci autorun" };
+    const scripts = { check: checks.checkScript, "test:e2e": "playwright test e2e/states.spec.ts", "test:smoke": "playwright test e2e/smoke.spec.ts", lighthouse: stack === "ts-vite" ? "lhci autorun --collect.staticDistDir=./dist" : d.nextExport ? "lhci autorun --collect.staticDistDir=./out" : "lhci autorun" };
     const missing = Object.entries(scripts).filter(([k, v]) => pkg?.scripts?.[k] !== v);
     if (missing.length) {
       merge.push("package.json#scripts");
@@ -102,7 +107,7 @@ export function planAdopt(repo, opts) {
       ? 'In eslint.config.mjs add `import { rulesOnly } from "./eslint.kit.mjs";` and spread `...rulesOnly` after the Next config (it already registers typescript-eslint).'
       : 'In eslint.config.mjs add `import kit from "./eslint.kit.mjs";` and spread `...kit`.');
     notes.push('Extend tsconfig.json with the options in tsconfig.kit.json (or add "extends": "./tsconfig.kit.json").');
-    if (stack === "ts-vite") notes.push("Mount `States` from src/dev/States.tsx in main.tsx when `showStates` is true.");
+    if (stack === "ts-vite") notes.push(`Mount \`States\` from ${statesPath} in the app entry when \`showStates\` is true.`);
     notes.push("Before the first UI ticket, run the design session to write DESIGN.md.");
   } else {
     notes.push("Dev dependencies to propose (forced stop: new dependencies): ruff pyright pytest.");

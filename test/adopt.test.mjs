@@ -13,6 +13,11 @@ const FIXTURES = {
   "vite-empty": { "package.json": JSON.stringify({ name: "Vite App", devDependencies: { vite: "7.0.0" } }) },
   python: { "pyproject.toml": "[project]\nname = \"ml\"\n" },
   "no-git": { "package.json": JSON.stringify({ name: "nogit", devDependencies: { vite: "7.0.0" } }) },
+  "vite-pnpm": { "package.json": JSON.stringify({ name: "pn", devDependencies: { vite: "7.0.0" } }), "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" },
+  "vite-root": { "package.json": JSON.stringify({ name: "root", devDependencies: { vite: "7.0.0" } }), "App.tsx": "export {};\n" },
+  "vite-refs": { "package.json": JSON.stringify({ name: "refs", devDependencies: { vite: "7.0.0" } }), "tsconfig.json": JSON.stringify({ files: [], references: [{ path: "./tsconfig.app.json" }] }), "src/main.ts": "" },
+  "vite-no-refs": { "package.json": JSON.stringify({ name: "norefs", devDependencies: { vite: "7.0.0" } }), "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true } }) },
+  "next-export": { "package.json": JSON.stringify({ name: "exp", dependencies: { next: "16.2.7" } }), "next.config.ts": "export default { output: 'export' };\n" },
   system: { "app/package.json": JSON.stringify({ name: "app", devDependencies: { vite: "7.0.0" } }), "api/pyproject.toml": "[project]\nname = \"api\"\n" },
 };
 const fx = (name) => {
@@ -24,7 +29,7 @@ const read = (root, rel) => readFileSync(join(root, rel), "utf8");
 const OPTS = { tier: "T2", profile: "app", since: "2026-11-20", kitVersion: "0.1.0" };
 
 test("detects next + existing files", () => { const d = detectStack(fx("next-existing")); assert.deepEqual(d.stacks, ["ts-next"]); assert.ok(d.existing.includes("AGENTS.md") && d.existing.includes("eslint.config.mjs")); });
-test("defaultChecks for TS T1 builds in the task check", () => assert.equal(defaultChecks("ts-vite", "T1").checkScript, "eslint . && tsc -b && npm run build"));
+test("defaultChecks for TS T1 builds in the task check", () => assert.equal(defaultChecks("ts-vite", "T1").checkScript, "eslint . && tsc --noEmit && npm run build"));
 test("defaultChecks for python", () => assert.equal(defaultChecks("python", "T2").task, "ruff check . && pyright && { pytest -q || [ $? -eq 5 ]; }"));
 test("apply never overwrites", () => { const r = fx("next-existing"); const before = read(r, "AGENTS.md"); applyAdopt(r, planAdopt(r, OPTS)); assert.equal(read(r, "AGENTS.md"), before); });
 test("existing configs listed under merge", () => assert.deepEqual(planAdopt(fx("next-existing"), OPTS).merge.sort(), ["AGENTS.md", ".github/workflows/ci.yml", "eslint.config.mjs", "package.json#scripts"].sort()));
@@ -40,7 +45,17 @@ test("next repo with eslint-config-next is told to use rulesOnly", () => assert.
 test("pre-commit is executable after apply", () => { const r = fx("vite-empty"); applyAdopt(r, planAdopt(r, OPTS)); assert.equal(execFileSync("sh", ["-c", "test -x .githooks/pre-commit && echo yes"], { cwd: r }).toString().trim(), "yes"); });
 test("CLI plan prints JSON", () => { const r = fx("vite-empty"); const out = JSON.parse(execFileSync("node", [new URL("../scripts/adopt.mjs", import.meta.url).pathname, "plan", r, "--tier", "T2", "--profile", "app", "--since", "2026-11-20"]).toString()); assert.ok(out.create.length > 0 && Array.isArray(out.notes)); });
 
-test("vite type-checks with tsc -b, next with tsc --noEmit", () => { assert.match(defaultChecks("ts-vite", "T2").checkScript, /tsc -b/); assert.match(defaultChecks("ts-next", "T2").checkScript, /tsc --noEmit/); });
+test("vite type-checks with tsc -b, next with tsc --noEmit", () => { assert.match(defaultChecks("ts-vite", "T2", { pm: "npm", tsRefs: true }).checkScript, /tsc -b/); assert.match(defaultChecks("ts-next", "T2").checkScript, /tsc --noEmit/); });
 test("T2 vitest passes when there are no tests yet", () => assert.match(defaultChecks("ts-next", "T2").checkScript, /vitest run --passWithNoTests/));
 test("pytest exit 5 (no tests) counts as a pass", () => assert.match(defaultChecks("python", "T2").task, /pytest -q \|\| \[ \$\? -eq 5 \]/));
 test("TS repos get a playwright config", () => assert.ok(planAdopt(fx("vite-empty"), OPTS).create.some((c) => c.path === "playwright.config.ts")));
+
+test("pnpm repo gets pnpm commands", () => { const p = planAdopt(fx("vite-pnpm"), OPTS); assert.equal(p.vars.CHECK_TASK, "pnpm run check"); assert.equal(p.vars.PM_INSTALL, "pnpm install --frozen-lockfile"); });
+test("npm repo keeps npm ci", () => assert.equal(planAdopt(fx("vite-empty"), OPTS).vars.PM_INSTALL, "npm ci"));
+test("vite without references uses tsc --noEmit", () => assert.match(defaultChecks("ts-vite", "T2", { pm: "npm", tsRefs: false }).checkScript, /tsc --noEmit/));
+test("vite with references uses tsc -b", () => assert.match(defaultChecks("ts-vite", "T2", { pm: "npm", tsRefs: true }).checkScript, /tsc -b/));
+test("detect reads tsconfig references", () => { assert.equal(detectStack(fx("vite-refs")).tsRefs, true); assert.equal(detectStack(fx("vite-no-refs")).tsRefs, false); });
+test("vite repo without src/ gets dev/States.tsx", () => assert.ok(planAdopt(fx("vite-root"), OPTS).create.some((c) => c.path === "dev/States.tsx")));
+test("vite repo with src/ gets src/dev/States.tsx", () => assert.ok(planAdopt(fx("vite-refs"), OPTS).create.some((c) => c.path === "src/dev/States.tsx")));
+test("lighthouse script targets the static output", () => { assert.match(planAdopt(fx("vite-empty"), OPTS).notes.join("\n"), /"lighthouse": "lhci autorun --collect\.staticDistDir=\.\/dist"/); assert.match(planAdopt(fx("next-export"), OPTS).notes.join("\n"), /staticDistDir=\.\/out/); });
+test("system .gitignore is an allowlist", () => assert.equal(planAdopt(fx("system"), { ...OPTS, tier: "T3" }).create.find((c) => c.path === ".gitignore").content, "/*\n!/.gitignore\n!/AGENTS.md\n!/CLAUDE.md\n!/docs/\n!/.scratch/\n"));
