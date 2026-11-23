@@ -14,8 +14,8 @@ const FIXTURES = {
   python: { "pyproject.toml": "[project]\nname = \"ml\"\n" },
   "no-git": { "package.json": JSON.stringify({ name: "nogit", devDependencies: { vite: "7.0.0" } }) },
   "vite-pnpm": { "package.json": JSON.stringify({ name: "pn", devDependencies: { vite: "7.0.0" } }), "pnpm-lock.yaml": "lockfileVersion: '9.0'\n" },
-  "vite-root": { "package.json": JSON.stringify({ name: "root", devDependencies: { vite: "7.0.0" } }), "App.tsx": "export {};\n" },
-  "vite-refs": { "package.json": JSON.stringify({ name: "refs", devDependencies: { vite: "7.0.0" } }), "tsconfig.json": JSON.stringify({ files: [], references: [{ path: "./tsconfig.app.json" }] }), "src/main.ts": "" },
+  "vite-root": { "package.json": JSON.stringify({ name: "root", dependencies: { react: "19.2.0" }, devDependencies: { vite: "7.0.0" } }), "App.tsx": "export {};\n" },
+  "vite-refs": { "package.json": JSON.stringify({ name: "refs", dependencies: { react: "19.2.0" }, devDependencies: { vite: "7.0.0" } }), "tsconfig.json": JSON.stringify({ files: [], references: [{ path: "./tsconfig.app.json" }] }), "src/main.ts": "" },
   "vite-no-refs": { "package.json": JSON.stringify({ name: "norefs", devDependencies: { vite: "7.0.0" } }), "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true } }) },
   "next-export": { "package.json": JSON.stringify({ name: "exp", dependencies: { next: "16.2.7" } }), "next.config.ts": "export default { output: 'export' };\n" },
   "vite-eslintrc": { "package.json": JSON.stringify({ name: "rc", devDependencies: { vite: "7.0.0" } }), ".eslintrc.json": "{}\n" },
@@ -68,3 +68,6 @@ test("rulesOnly note says to merge no-restricted-syntax selectors", () => assert
 test("legacy .eslintrc.json is merged, not replaced", () => { const p = planAdopt(fx("vite-eslintrc"), OPTS); assert.ok(p.merge.includes(".eslintrc.json")); assert.ok(!p.create.some((c) => c.path === "eslint.config.mjs")); });
 test("pyproject tool.ruff is merged, not shadowed", () => { const p = planAdopt(fx("python-toolruff"), OPTS); assert.ok(p.merge.includes("pyproject.toml#tool.ruff")); assert.ok(!p.create.some((c) => c.path === "ruff.toml")); });
 test("baseline note when tracked source exists without kit files", () => assert.match(planAdopt(fx("vite-with-source"), OPTS).notes.join("\n"), /--suppress-all/));
+
+test("vite without react gets a plain states.html", () => { const p = planAdopt(fx("vite-empty"), OPTS); const paths = p.create.map((c) => c.path); assert.ok(paths.includes("states.html")); assert.ok(!paths.some((x) => x.endsWith("States.tsx"))); assert.equal(p.vars.STATES_URL, "/states.html"); });
+test("react apps keep the /states route", () => { assert.equal(planAdopt(fx("vite-refs"), OPTS).vars.STATES_URL, "/states"); assert.equal(planAdopt(fx("next-existing"), OPTS).vars.STATES_URL, "/states"); });

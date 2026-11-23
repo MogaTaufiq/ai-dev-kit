@@ -48,12 +48,14 @@ export function planAdopt(repo, opts) {
   const stack = d.stacks[0];
   const checks = defaultChecks(stack, opts.tier, d);
   const pkg = readPackage(repo);
+  const react = Boolean({ ...pkg?.dependencies, ...pkg?.devDependencies }.react);
   const appName = slug(pkg?.name ?? basename(repo));
   const vars = {
     TIER: opts.tier, SINCE: opts.since, KIT_VERSION: opts.kitVersion, PROFILE: opts.profile, STACK: stack, APP_NAME: appName,
     CHECK_TASK: checks.task, CHECK_MERGE: checks.merge, CHECK_RELEASE: checks.release,
     DEV_PORT: stack === "ts-vite" ? "5173" : "3000",
     PM_INSTALL: PM_INSTALL[d.pm],
+    STATES_URL: stack === "ts-vite" && !react ? "/states.html" : "/states",
   };
   const t2 = opts.tier !== "T1";
   const files = [
@@ -77,7 +79,7 @@ export function planAdopt(repo, opts) {
       ["playwright.config.ts", "presets/ts-web/playwright.config.ts"],
       ["e2e/states.spec.ts", "presets/ts-web/e2e/states.spec.ts"],
       ["e2e/smoke.spec.ts", "presets/ts-web/e2e/smoke.spec.ts"],
-      stack === "ts-next" ? [`${appDir}/(dev)/states/page.tsx`, "templates/states/next-page.tsx"] : [statesPath, "templates/states/vite-states.tsx"],
+      stack === "ts-next" ? [`${appDir}/(dev)/states/page.tsx`, "templates/states/next-page.tsx"] : react ? [statesPath, "templates/states/vite-states.tsx"] : ["states.html", "templates/states/vanilla-states.html"],
     );
   } else {
     const pyproject = existsSync(join(repo, "pyproject.toml")) ? readFileSync(join(repo, "pyproject.toml"), "utf8") : "";
@@ -115,7 +117,8 @@ export function planAdopt(repo, opts) {
       ? 'In eslint.config.mjs add `import { rulesOnly } from "./eslint.kit.mjs";` and spread `...rulesOnly` after the Next config (it already registers typescript-eslint). When the repo already sets that rule, merge the kit\'s no-restricted-syntax selectors with the repo\'s own into one rule entry: flat config replaces rule options instead of merging them.'
       : 'In eslint.config.mjs add `import kit from "./eslint.kit.mjs";` and spread `...kit`.');
     notes.push('Extend tsconfig.json with the options in tsconfig.kit.json (or add "extends": "./tsconfig.kit.json").');
-    if (stack === "ts-vite") notes.push(`Mount \`States\` from ${statesPath} in the app entry when \`showStates\` is true.`);
+    if (stack === "ts-vite" && !react) notes.push("states.html is served by the Vite dev server only (the build ships index.html). Point its stylesheet link at the app's real CSS and add the app's own components in each state.");
+    if (stack === "ts-vite" && react) notes.push(`Mount \`States\` from ${statesPath} in the app entry when \`showStates\` is true.`);
     notes.push("Before the first UI ticket, run the design session to write DESIGN.md.");
   } else {
     notes.push("Dev dependencies to propose (forced stop: new dependencies): ruff pyright pytest.");
