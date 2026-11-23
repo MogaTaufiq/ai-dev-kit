@@ -56,6 +56,7 @@ export function planAdopt(repo, opts) {
     DEV_PORT: stack === "ts-vite" ? "5173" : "3000",
     PM_INSTALL: PM_INSTALL[d.pm],
     STATES_URL: stack === "ts-vite" && !react ? "/states.html" : "/states",
+    LHCI_COLLECT: stack === "ts-vite" ? 'staticDistDir: "./dist"' : d.nextExport ? 'staticDistDir: "./out"' : 'startServerCommand: "npm run start", url: ["http://localhost:3000/"]',
   };
   const t2 = opts.tier !== "T1";
   const files = [
@@ -77,6 +78,7 @@ export function planAdopt(repo, opts) {
       ["tsconfig.kit.json", "presets/ts-web/tsconfig.kit.json"],
       [".github/workflows/ci.yml", t2 ? "presets/ts-web/ci.t2.yml" : "presets/ts-web/ci.t1.yml"],
       ["playwright.config.ts", "presets/ts-web/playwright.config.ts"],
+      ...(existsSync(join(repo, "lighthouserc.json")) ? [["lighthouserc.json", "presets/ts-web/lighthouserc.cjs"]] : [["lighthouserc.cjs", "presets/ts-web/lighthouserc.cjs"]]),
       ["e2e/states.spec.ts", "presets/ts-web/e2e/states.spec.ts"],
       ["e2e/smoke.spec.ts", "presets/ts-web/e2e/smoke.spec.ts"],
       stack === "ts-next" ? [`${appDir}/(dev)/states/page.tsx`, "templates/states/next-page.tsx"] : react ? [statesPath, "templates/states/vite-states.tsx"] : ["states.html", "templates/states/vanilla-states.html"],
@@ -104,7 +106,7 @@ export function planAdopt(repo, opts) {
   if (!d.git) notes.push("No git repo: propose `git init` (forced stop). Pre-commit and CI need git.");
   notes.push("Enable the pre-commit hook: `git config core.hooksPath .githooks`.");
   if (ts) {
-    const scripts = { check: checks.checkScript, "test:e2e": "playwright test e2e/states.spec.ts", "test:smoke": "playwright test e2e/smoke.spec.ts", lighthouse: stack === "ts-vite" ? "lhci autorun --collect.staticDistDir=./dist" : d.nextExport ? "lhci autorun --collect.staticDistDir=./out" : "lhci autorun" };
+    const scripts = { check: checks.checkScript, "test:e2e": "playwright test e2e/states.spec.ts", "test:smoke": "playwright test e2e/smoke.spec.ts", lighthouse: "lhci autorun" };
     const missing = Object.entries(scripts).filter(([k, v]) => pkg?.scripts?.[k] !== v);
     if (missing.length) {
       merge.push("package.json#scripts");
@@ -116,7 +118,7 @@ export function planAdopt(repo, opts) {
     notes.push(deps["eslint-config-next"]
       ? 'In eslint.config.mjs add `import { rulesOnly } from "./eslint.kit.mjs";` and spread `...rulesOnly` after the Next config (it already registers typescript-eslint). When the repo already sets that rule, merge the kit\'s no-restricted-syntax selectors with the repo\'s own into one rule entry: flat config replaces rule options instead of merging them.'
       : 'In eslint.config.mjs add `import kit from "./eslint.kit.mjs";` and spread `...kit`.');
-    notes.push('Extend tsconfig.json with the options in tsconfig.kit.json (or add "extends": "./tsconfig.kit.json").');
+    notes.push('Extend tsconfig.json with tsconfig.kit.json ("extends": "./tsconfig.kit.json") only if `tsc --noEmit` stays green. Otherwise leave tsconfig.json as it is and open one ratchet ticket per failing option, with its error count (type errors cannot be baselined).');
     if (stack === "ts-vite" && !react) notes.push("states.html is served by the Vite dev server only (the build ships index.html). Point its stylesheet link at the app's real CSS and add the app's own components in each state.");
     if (stack === "ts-vite" && react) notes.push(`Mount \`States\` from ${statesPath} in the app entry when \`showStates\` is true.`);
     notes.push("Before the first UI ticket, run the design session to write DESIGN.md.");

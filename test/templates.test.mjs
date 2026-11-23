@@ -35,3 +35,4 @@ test("verify-app sections", () => { for (const h of ["## Launch", "## Doctor", "
 test("states pages stay out of production", () => { assert.match(tpl("states/next-page.tsx"), /process\.env\.NODE_ENV === "production"[\s\S]*notFound\(\)/); assert.match(tpl("states/vite-states.tsx"), /import\.meta\.env\.DEV/); });
 test("AGENTS template requires Verification on tickets", () => assert.match(tpl("AGENTS.md"), /Every ticket has a `Verification:` line/));
 test("vanilla states page shows the states without a framework", () => { const t = tpl("states/vanilla-states.html"); assert.match(t, /<button[^>]*disabled/); for (const s of ["empty", "loading", "error", "success"]) assert.ok(t.includes(`data-state="${s}"`), s); });
+test("AGENTS template tells how to prune ESLint suppressions", () => assert.match(tpl("AGENTS.md"), /--prune-suppressions/));

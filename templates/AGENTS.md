@@ -58,6 +58,7 @@ Every ticket has a `Verification:` line naming the commands that prove it. A tic
 ## Pitfalls
 | Pitfall | Do instead |
 |---|---|
+| ESLint fails with "suppressions left that do not occur anymore" | You fixed a baselined violation: run `npx eslint . --prune-suppressions` in the same change |
 
 ## Pointers
 - Design system and flows: `DESIGN.md`

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { detectStack } from "../scripts/lib/detect.mjs";
 import { planAdopt, defaultChecks } from "../scripts/lib/plan.mjs";
@@ -61,7 +61,7 @@ test("vite with references uses tsc -b", () => assert.match(defaultChecks("ts-vi
 test("detect reads tsconfig references", () => { assert.equal(detectStack(fx("vite-refs")).tsRefs, true); assert.equal(detectStack(fx("vite-no-refs")).tsRefs, false); });
 test("vite repo without src/ gets dev/States.tsx", () => assert.ok(planAdopt(fx("vite-root"), OPTS).create.some((c) => c.path === "dev/States.tsx")));
 test("vite repo with src/ gets src/dev/States.tsx", () => assert.ok(planAdopt(fx("vite-refs"), OPTS).create.some((c) => c.path === "src/dev/States.tsx")));
-test("lighthouse script targets the static output", () => { assert.match(planAdopt(fx("vite-empty"), OPTS).notes.join("\n"), /"lighthouse": "lhci autorun --collect\.staticDistDir=\.\/dist"/); assert.match(planAdopt(fx("next-export"), OPTS).notes.join("\n"), /staticDistDir=\.\/out/); });
+test("lighthouse collects from the static output", () => { assert.equal(planAdopt(fx("vite-empty"), OPTS).vars.LHCI_COLLECT, 'staticDistDir: "./dist"'); assert.equal(planAdopt(fx("next-export"), OPTS).vars.LHCI_COLLECT, 'staticDistDir: "./out"'); assert.match(planAdopt(fx("next-existing"), OPTS).vars.LHCI_COLLECT, /startServerCommand/); });
 test("system .gitignore is an allowlist", () => assert.equal(planAdopt(fx("system"), { ...OPTS, tier: "T3" }).create.find((c) => c.path === ".gitignore").content, "/*\n!/.gitignore\n!/AGENTS.md\n!/CLAUDE.md\n!/docs/\n!/.scratch/\n"));
 
 test("rulesOnly note says to merge no-restricted-syntax selectors", () => assert.match(planAdopt(fx("next-existing"), OPTS).notes.join("\n"), /merge .*no-restricted-syntax/i));
@@ -71,3 +71,7 @@ test("baseline note when tracked source exists without kit files", () => assert.
 
 test("vite without react gets a plain states.html", () => { const p = planAdopt(fx("vite-empty"), OPTS); const paths = p.create.map((c) => c.path); assert.ok(paths.includes("states.html")); assert.ok(!paths.some((x) => x.endsWith("States.tsx"))); assert.equal(p.vars.STATES_URL, "/states.html"); });
 test("react apps keep the /states route", () => { assert.equal(planAdopt(fx("vite-refs"), OPTS).vars.STATES_URL, "/states"); assert.equal(planAdopt(fx("next-existing"), OPTS).vars.STATES_URL, "/states"); });
+
+test("TS repos get a lighthouserc.cjs and a plain lhci autorun script", () => { const p = planAdopt(fx("vite-empty"), OPTS); assert.ok(p.create.some((c) => c.path === "lighthouserc.cjs")); assert.match(p.notes.join("\n"), /"lighthouse": "lhci autorun"/); });
+test("an existing lighthouserc is merged", () => { const r = fx("vite-empty"); writeFileSync(join(r, "lighthouserc.json"), "{}"); assert.ok(planAdopt(r, OPTS).merge.includes("lighthouserc.json")); });
+test("tsconfig note says to extend only while tsc stays green", () => assert.match(planAdopt(fx("vite-empty"), OPTS).notes.join("\n"), /only if `?tsc[^`]*`? stays green[\s\S]*ratchet ticket/));
