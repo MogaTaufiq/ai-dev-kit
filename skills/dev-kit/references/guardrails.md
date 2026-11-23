@@ -10,6 +10,8 @@ For every new rule, or every correction from the user, use the first rung that w
 
 Judgement calls that no tool can check go in `CODING_STANDARDS.md`, where the reviewer reads them.
 
+When you turn a prose rule into a check, keep the rule's scope. A rule about user input must not become a lint that bans the same API everywhere; if a tool cannot see the scope, pick a rung that can, or keep the rule as a judgement call.
+
 ## Ratchet for existing repos
 - `adopt` records today's violations as a baseline: `npx eslint . --suppress-all` or `ruff check . --add-noqa`.
 - New code passes the full rules. ESLint bulk suppressions and ruff `noqa` already fail on any new violation, so the count only goes down with no extra script.
