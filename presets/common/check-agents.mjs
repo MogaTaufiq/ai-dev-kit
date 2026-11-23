@@ -8,7 +8,7 @@ const CODE_LINE_REF = /\b[\w/.-]+\.(ts|tsx|js|mjs|py):\d+\b/g;
 export function checkAgents(repo, maxLines = 120) {
   const file = join(repo, "AGENTS.md");
   if (!existsSync(file)) return ["AGENTS.md is missing"];
-  const lines = readFileSync(file, "utf8").replace(/\n$/, "").split("\n");
+  const lines = readFileSync(file, "utf8").replace(/^\uFEFF/, "").replace(/\r/g, "").replace(/\n$/, "").split("\n");
   const out = [];
   if (!TIER_LINE.test(lines[0])) out.push(`AGENTS.md line 1 must be the tier line "Tier: T2 (since YYYY-MM-DD)", found "${lines[0]}"`);
   if (lines.length > maxLines) out.push(`AGENTS.md is ${lines.length} lines, max ${maxLines}: move history to CHANGELOG.md or docs/adr/`);

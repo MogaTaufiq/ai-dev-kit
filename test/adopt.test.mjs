@@ -18,11 +18,15 @@ const FIXTURES = {
   "vite-refs": { "package.json": JSON.stringify({ name: "refs", devDependencies: { vite: "7.0.0" } }), "tsconfig.json": JSON.stringify({ files: [], references: [{ path: "./tsconfig.app.json" }] }), "src/main.ts": "" },
   "vite-no-refs": { "package.json": JSON.stringify({ name: "norefs", devDependencies: { vite: "7.0.0" } }), "tsconfig.json": JSON.stringify({ compilerOptions: { strict: true } }) },
   "next-export": { "package.json": JSON.stringify({ name: "exp", dependencies: { next: "16.2.7" } }), "next.config.ts": "export default { output: 'export' };\n" },
+  "vite-eslintrc": { "package.json": JSON.stringify({ name: "rc", devDependencies: { vite: "7.0.0" } }), ".eslintrc.json": "{}\n" },
+  "python-toolruff": { "pyproject.toml": "[project]\nname = \"p\"\n\n[tool.ruff]\nline-length = 88\n" },
+  "vite-with-source": { "package.json": JSON.stringify({ name: "src", devDependencies: { vite: "7.0.0" } }), "src/a.ts": "export const a = 1;\n" },
   system: { "app/package.json": JSON.stringify({ name: "app", devDependencies: { vite: "7.0.0" } }), "api/pyproject.toml": "[project]\nname = \"api\"\n" },
 };
 const fx = (name) => {
   const root = tmpRepo(FIXTURES[name]);
   if (name !== "no-git" && name !== "system") execFileSync("git", ["init", "-q"], { cwd: root });
+  if (name === "vite-with-source") execFileSync("git", ["add", "-A"], { cwd: root });
   return root;
 };
 const read = (root, rel) => readFileSync(join(root, rel), "utf8");
@@ -59,3 +63,8 @@ test("vite repo without src/ gets dev/States.tsx", () => assert.ok(planAdopt(fx(
 test("vite repo with src/ gets src/dev/States.tsx", () => assert.ok(planAdopt(fx("vite-refs"), OPTS).create.some((c) => c.path === "src/dev/States.tsx")));
 test("lighthouse script targets the static output", () => { assert.match(planAdopt(fx("vite-empty"), OPTS).notes.join("\n"), /"lighthouse": "lhci autorun --collect\.staticDistDir=\.\/dist"/); assert.match(planAdopt(fx("next-export"), OPTS).notes.join("\n"), /staticDistDir=\.\/out/); });
 test("system .gitignore is an allowlist", () => assert.equal(planAdopt(fx("system"), { ...OPTS, tier: "T3" }).create.find((c) => c.path === ".gitignore").content, "/*\n!/.gitignore\n!/AGENTS.md\n!/CLAUDE.md\n!/docs/\n!/.scratch/\n"));
+
+test("rulesOnly note says to merge no-restricted-syntax selectors", () => assert.match(planAdopt(fx("next-existing"), OPTS).notes.join("\n"), /merge .*no-restricted-syntax/i));
+test("legacy .eslintrc.json is merged, not replaced", () => { const p = planAdopt(fx("vite-eslintrc"), OPTS); assert.ok(p.merge.includes(".eslintrc.json")); assert.ok(!p.create.some((c) => c.path === "eslint.config.mjs")); });
+test("pyproject tool.ruff is merged, not shadowed", () => { const p = planAdopt(fx("python-toolruff"), OPTS); assert.ok(p.merge.includes("pyproject.toml#tool.ruff")); assert.ok(!p.create.some((c) => c.path === "ruff.toml")); });
+test("baseline note when tracked source exists without kit files", () => assert.match(planAdopt(fx("vite-with-source"), OPTS).notes.join("\n"), /--suppress-all/));

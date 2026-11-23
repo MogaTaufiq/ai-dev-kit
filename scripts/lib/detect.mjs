@@ -4,7 +4,8 @@ import { join } from "node:path";
 
 export const KIT_FILES = [
   "AGENTS.md", "CLAUDE.md", "CODING_STANDARDS.md", "CHANGELOG.md", "DESIGN.md",
-  "eslint.config.mjs", "eslint.config.js", "eslint.config.ts", "playwright.config.ts",
+  "eslint.config.mjs", "eslint.config.js", "eslint.config.ts", "eslint.config.cjs",
+  ".eslintrc", ".eslintrc.json", ".eslintrc.js", ".eslintrc.cjs", "playwright.config.ts",
   ".github/workflows/ci.yml", ".githooks/pre-commit", "ruff.toml", "pyrightconfig.json",
 ];
 
@@ -21,6 +22,14 @@ export function stacksIn(dir) {
   else if (deps.vite) stacks.push("ts-vite");
   if (existsSync(join(dir, "pyproject.toml")) || existsSync(join(dir, "requirements.txt"))) stacks.push("python");
   return stacks;
+}
+
+export function hasTrackedSource(repo) {
+  try {
+    return execFileSync("git", ["ls-files"], { cwd: repo, stdio: ["ignore", "pipe", "ignore"] }).toString().split("\n").some((f) => /\.(ts|tsx|js|py)$/.test(f));
+  } catch {
+    return false;
+  }
 }
 
 function gitRemotes(repo) {

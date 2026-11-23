@@ -1,7 +1,8 @@
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { detectStack, readPackage } from "./detect.mjs";
+import { readFileSync } from "node:fs";
+import { detectStack, hasTrackedSource, readPackage } from "./detect.mjs";
 
 const KIT = fileURLToPath(new URL("../../", import.meta.url));
 const src = (rel) => join(KIT, rel);
@@ -65,6 +66,7 @@ export function planAdopt(repo, opts) {
     [".githooks/pre-commit", "presets/common/pre-commit"],
   ];
   const ts = stack !== "python";
+  const pyMerge = [];
   const statesPath = d.hasSrc ? "src/dev/States.tsx" : "dev/States.tsx";
   if (ts) {
     const appDir = existsSync(join(repo, "src", "app")) ? "src/app" : "app";
@@ -78,7 +80,12 @@ export function planAdopt(repo, opts) {
       stack === "ts-next" ? [`${appDir}/(dev)/states/page.tsx`, "templates/states/next-page.tsx"] : [statesPath, "templates/states/vite-states.tsx"],
     );
   } else {
-    files.push(["ruff.toml", "presets/python/ruff.toml"], ["pyrightconfig.json", "presets/python/pyrightconfig.json"], [".github/workflows/ci.yml", "presets/python/ci.yml"]);
+    const pyproject = existsSync(join(repo, "pyproject.toml")) ? readFileSync(join(repo, "pyproject.toml"), "utf8") : "";
+    for (const [tool, path, from] of [["ruff", "ruff.toml", "presets/python/ruff.toml"], ["pyright", "pyrightconfig.json", "presets/python/pyrightconfig.json"]]) {
+      if (new RegExp(`^\\[tool\\.${tool}`, "m").test(pyproject)) pyMerge.push(`pyproject.toml#tool.${tool}`);
+      else files.push([path, from]);
+    }
+    files.push([".github/workflows/ci.yml", "presets/python/ci.yml"]);
     if (opts.tier === "T3") files.push(["docs/experiments/TEMPLATE.md", "presets/python/EXPERIMENT.md"]);
   }
   if (t2) files.push([`.claude/skills/verify-${appName}/SKILL.md`, "templates/verify-app/SKILL.md"], [`.claude/skills/verify-${appName}/features/README.md`, "templates/verify-app/features/README.md"]);
@@ -86,7 +93,8 @@ export function planAdopt(repo, opts) {
   const create = [];
   const merge = [];
   for (const [path, from] of files) (existsSync(join(repo, path)) ? merge.push(path) : create.push({ path, from: src(from) }));
-  const eslintConfig = d.existing.find((f) => f.startsWith("eslint.config."));
+  merge.push(...pyMerge);
+  const eslintConfig = d.existing.find((f) => f.startsWith("eslint.config.") || f.startsWith(".eslintrc"));
   if (ts && eslintConfig) merge.push(eslintConfig);
   else if (ts) create.push({ path: "eslint.config.mjs", from: src("presets/ts-web/eslint.config.mjs") });
 
@@ -104,7 +112,7 @@ export function planAdopt(repo, opts) {
     const need = ["@playwright/test", "@axe-core/playwright", "@lhci/cli", ...(t2 ? ["vitest"] : []), ...(deps["eslint-config-next"] || deps["typescript-eslint"] ? [] : ["eslint", "typescript-eslint"])].filter((p) => !deps[p]);
     if (need.length) notes.push(`Dev dependencies to propose (forced stop: new dependencies): ${need.join(" ")}.`);
     notes.push(deps["eslint-config-next"]
-      ? 'In eslint.config.mjs add `import { rulesOnly } from "./eslint.kit.mjs";` and spread `...rulesOnly` after the Next config (it already registers typescript-eslint).'
+      ? 'In eslint.config.mjs add `import { rulesOnly } from "./eslint.kit.mjs";` and spread `...rulesOnly` after the Next config (it already registers typescript-eslint). When the repo already sets that rule, merge the kit\'s no-restricted-syntax selectors with the repo\'s own into one rule entry: flat config replaces rule options instead of merging them.'
       : 'In eslint.config.mjs add `import kit from "./eslint.kit.mjs";` and spread `...kit`.');
     notes.push('Extend tsconfig.json with the options in tsconfig.kit.json (or add "extends": "./tsconfig.kit.json").');
     if (stack === "ts-vite") notes.push(`Mount \`States\` from ${statesPath} in the app entry when \`showStates\` is true.`);
@@ -112,7 +120,7 @@ export function planAdopt(repo, opts) {
   } else {
     notes.push("Dev dependencies to propose (forced stop: new dependencies): ruff pyright pytest.");
   }
-  if (d.existing.length) notes.push(ts ? "Ratchet baseline after installing dependencies: `npx eslint . --suppress-all`." : "Ratchet baseline after installing dependencies: `ruff check . --add-noqa`.");
+  if (d.existing.length || hasTrackedSource(repo)) notes.push(ts ? "Ratchet baseline after installing dependencies: `npx eslint . --suppress-all`." : "Ratchet baseline after installing dependencies: `ruff check . --add-noqa`.");
   notes.push("Tell the user to run `/setup-matt-pocock-skills` once in this repo (issue tracker: local markdown in `.scratch/` is the default for solo repos).");
   if (d.github) notes.push("Branch protection (the user applies it in GitHub settings): require the `ci` check on main and block merging red PRs.");
   return { create, merge, notes, vars };

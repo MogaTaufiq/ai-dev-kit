@@ -53,7 +53,7 @@ Every spec also has:
 - `## Flow map`: each flow's screens, steps, fields and states (empty, loading, error, success). Add nothing outside it; ask instead. Standard flows (sign-up, login, forgot password, email verification, checkout or payment, logout, profile settings, search and filter) may follow common conventions, each marked `assumed`.
 - Data sources: each source and its owner. Read one real payload before building on it.
 
-A ticket that hits a forced stop carries a `Forced stop: <which>` line.
+Every ticket has a `Verification:` line naming the commands that prove it. A ticket that hits a forced stop also carries a `Forced stop: <which>` line.
 
 ## Pitfalls
 | Pitfall | Do instead |

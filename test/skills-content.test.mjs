@@ -20,3 +20,4 @@ test("adopt runs plan before apply and never overwrites", () => { const b = body
 
 test("adopt opens each question with the STOP escape", () => assert.ok(body("adopt").includes("[STOP: adopt in progress]")));
 test("design-session calls prototype by its namespaced name", () => assert.match(body("design-session"), /Call the Skill tool with `mattpocock-skills:prototype`/));
+test("adopt proves verify-<app> once", () => assert.match(body("adopt"), /run it once end to end[\s\S]*evidence/i));
