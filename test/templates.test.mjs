@@ -32,7 +32,7 @@ test("CLAUDE.md is the stub", () => assert.equal(tpl("CLAUDE.md"), "@AGENTS.md\n
 test("CODING_STANDARDS has the 6 slop groups", () => { for (const g of ["Visual", "Layout", "Type", "Motion", "Copy and content", "Flow"]) assert.match(tpl("CODING_STANDARDS.md"), new RegExp(`\\| ${g} \\|`), g); });
 test("DESIGN template headings", () => { for (const h of ["## Identity", "## Tokens", "### Primitive", "### Semantic", "### Component", "## Contrast", "## Component rules", "## Signature moves", "## Project bans", "## Profile rules"]) assert.ok(designTpl.includes(h), h); });
 test("verify-app sections", () => { for (const h of ["## Launch", "## Doctor", "## Drive", "## Evidence", "## Cleanup"]) assert.ok(tpl("verify-app/SKILL.md").includes(h), h); });
-test("states pages stay out of production", () => { assert.match(tpl("states/next-page.tsx"), /process\.env\.NODE_ENV === "production"[\s\S]*notFound\(\)/); assert.match(tpl("states/vite-states.tsx"), /import\.meta\.env\.DEV/); });
+test("states pages stay out of production", () => { assert.doesNotMatch(tpl("states/next-page.tsx"), /notFound/); assert.match(tpl("states/vite-states.tsx"), /import\.meta\.env\.DEV/); });
 test("AGENTS template requires Verification on tickets", () => assert.match(tpl("AGENTS.md"), /Every ticket has a `Verification:` line/));
 test("vanilla states page shows the states without a framework", () => { const t = tpl("states/vanilla-states.html"); assert.match(t, /<button[^>]*disabled/); for (const s of ["empty", "loading", "error", "success"]) assert.ok(t.includes(`data-state="${s}"`), s); });
 test("AGENTS template tells how to prune ESLint suppressions", () => assert.match(tpl("AGENTS.md"), /--prune-suppressions/));

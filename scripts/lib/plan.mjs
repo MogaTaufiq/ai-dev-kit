@@ -59,11 +59,12 @@ export function planAdopt(repo, opts) {
     LHCI_COLLECT: stack === "ts-vite" ? 'staticDistDir: "./dist"' : d.nextExport ? 'staticDistDir: "./out"' : 'startServerCommand: "npm run start", url: ["http://localhost:3000/"]',
   };
   const t2 = opts.tier !== "T1";
+  const history = ["CHANGELOG.md", "docs/changelog.md", "docs/CHANGELOG.md", "HISTORY.md"].find((f) => existsSync(join(repo, f)));
   const files = [
     ["AGENTS.md", "templates/AGENTS.md"],
     ["CLAUDE.md", "templates/CLAUDE.md"],
     ["CODING_STANDARDS.md", "templates/CODING_STANDARDS.md"],
-    ["CHANGELOG.md", "templates/CHANGELOG.md"],
+    ...(history && history !== "CHANGELOG.md" ? [] : [["CHANGELOG.md", "templates/CHANGELOG.md"]]),
     ["scripts/kit/check-agents.mjs", "presets/common/check-agents.mjs"],
     ["scripts/kit/check-spec.mjs", "presets/common/check-spec.mjs"],
     [".githooks/pre-commit", "presets/common/pre-commit"],
@@ -81,7 +82,7 @@ export function planAdopt(repo, opts) {
       ...(existsSync(join(repo, "lighthouserc.json")) ? [["lighthouserc.json", "presets/ts-web/lighthouserc.cjs"]] : [["lighthouserc.cjs", "presets/ts-web/lighthouserc.cjs"]]),
       ["e2e/states.spec.ts", "presets/ts-web/e2e/states.spec.ts"],
       ["e2e/smoke.spec.ts", "presets/ts-web/e2e/smoke.spec.ts"],
-      stack === "ts-next" ? [`${appDir}/(dev)/states/page.tsx`, "templates/states/next-page.tsx"] : react ? [statesPath, "templates/states/vite-states.tsx"] : ["states.html", "templates/states/vanilla-states.html"],
+      stack === "ts-next" ? [`${appDir}/(dev)/states/page.dev.tsx`, "templates/states/next-page.tsx"] : react ? [statesPath, "templates/states/vite-states.tsx"] : ["states.html", "templates/states/vanilla-states.html"],
     );
   } else {
     const pyproject = existsSync(join(repo, "pyproject.toml")) ? readFileSync(join(repo, "pyproject.toml"), "utf8") : "";
@@ -96,7 +97,11 @@ export function planAdopt(repo, opts) {
 
   const create = [];
   const merge = [];
-  for (const [path, from] of files) (existsSync(join(repo, path)) ? merge.push(path) : create.push({ path, from: src(from) }));
+  const same = (path, from) => readFileSync(join(repo, path), "utf8").trimEnd() === readFileSync(src(from), "utf8").trimEnd();
+  for (const [path, from] of files) {
+    if (!existsSync(join(repo, path))) create.push({ path, from: src(from) });
+    else if (!same(path, from)) merge.push(path);
+  }
   merge.push(...pyMerge);
   const eslintConfig = d.existing.find((f) => f.startsWith("eslint.config.") || f.startsWith(".eslintrc"));
   if (ts && eslintConfig) merge.push(eslintConfig);
@@ -107,25 +112,28 @@ export function planAdopt(repo, opts) {
   notes.push("Enable the pre-commit hook: `git config core.hooksPath .githooks`.");
   if (ts) {
     const scripts = { check: checks.checkScript, "test:e2e": "playwright test e2e/states.spec.ts", "test:smoke": "playwright test e2e/smoke.spec.ts", lighthouse: "lhci autorun" };
-    const missing = Object.entries(scripts).filter(([k, v]) => pkg?.scripts?.[k] !== v);
-    if (missing.length) {
-      merge.push("package.json#scripts");
-      notes.push(`Add to package.json scripts: ${missing.map(([k, v]) => `"${k}": "${v}"`).join(", ")}.`);
-    }
+    const absent = Object.entries(scripts).filter(([k]) => !pkg?.scripts?.[k]);
+    const differ = Object.entries(scripts).filter(([k, v]) => pkg?.scripts?.[k] && pkg.scripts[k] !== v);
+    if (absent.length || differ.length) merge.push("package.json#scripts");
+    if (absent.length) notes.push(`Add to package.json scripts: ${absent.map(([k, v]) => `"${k}": "${v}"`).join(", ")}.`);
+    if (differ.length) notes.push(`Keep the existing ${differ.map(([k]) => `"${k}"`).join(", ")} scripts when they cover the kit's (${differ.map(([k, v]) => `${k}: \`${v}\``).join("; ")}): reuse them in the Definition of Done, and add the states spec to an existing e2e suite instead of replacing it.`);
     const deps = { ...pkg?.dependencies, ...pkg?.devDependencies };
     const need = ["@playwright/test", "@axe-core/playwright", "@lhci/cli", ...(t2 ? ["vitest"] : []), ...(deps["eslint-config-next"] || deps["typescript-eslint"] ? [] : ["eslint", "typescript-eslint"])].filter((p) => !deps[p]);
     if (need.length) notes.push(`Dev dependencies to propose (forced stop: new dependencies): ${need.join(" ")}.`);
     notes.push(deps["eslint-config-next"]
-      ? 'In eslint.config.mjs add `import { rulesOnly } from "./eslint.kit.mjs";` and spread `...rulesOnly` after the Next config (it already registers typescript-eslint). When the repo already sets that rule, merge the kit\'s no-restricted-syntax selectors with the repo\'s own into one rule entry: flat config replaces rule options instead of merging them.'
+      ? 'In eslint.config.mjs add `import { rulesOnly } from "./eslint.kit.mjs";` and spread `...rulesOnly` after the Next config (it already registers typescript-eslint). To merge with the repo\'s own no-restricted-syntax, use one rule entry `["error", ...yours, ...hexSelectors, ...arbitrarySelectors]` (both exported from eslint.kit.mjs): flat config replaces rule options instead of merging them. Leave out `arbitrarySelectors` when DESIGN.md prescribes arbitrary Tailwind values.'
       : 'In eslint.config.mjs add `import kit from "./eslint.kit.mjs";` and spread `...kit`.');
     notes.push('Extend tsconfig.json with tsconfig.kit.json ("extends": "./tsconfig.kit.json") only if `tsc --noEmit` stays green. Otherwise leave tsconfig.json as it is and open one ratchet ticket per failing option, with its error count (type errors cannot be baselined).');
     if (stack === "ts-vite" && !react) notes.push("states.html is served by the Vite dev server only (the build ships index.html). Point its stylesheet link at the app's real CSS and add the app's own components in each state.");
     if (stack === "ts-vite" && react) notes.push(`Mount \`States\` from ${statesPath} in the app entry when \`showStates\` is true.`);
-    notes.push("Before the first UI ticket, run the design session to write DESIGN.md.");
+    if (stack === "ts-next") notes.push('Add to next.config `pageExtensions: process.env.NODE_ENV === "production" ? ["tsx", "ts", "jsx", "js"] : ["dev.tsx", "tsx", "ts", "jsx", "js"]` (keep any extensions it already lists), so /states (page.dev.tsx) exists in `next dev` only and the build never ships it.');
+    notes.push(existsSync(join(repo, "DESIGN.md")) ? "DESIGN.md exists: run the design session to map it to the kit sections and add only what is missing (no token changes)." : "Before the first UI ticket, run the design session to write DESIGN.md.");
   } else {
     notes.push("Dev dependencies to propose (forced stop: new dependencies): ruff pyright pytest.");
   }
   if (d.existing.length || hasTrackedSource(repo)) notes.push(ts ? "Ratchet baseline after installing dependencies: `npx eslint . --suppress-all`." : "Ratchet baseline after installing dependencies: `ruff check . --add-noqa`.");
+  if (history && history !== "CHANGELOG.md") notes.push(`History already lives in \`${history}\`: point the AGENTS.md History line there instead of creating CHANGELOG.md.`);
+  if (t2) notes.push("Add `/.verify/` to .gitignore: the verify skill writes per-run evidence there.");
   notes.push("Tell the user to run `/setup-matt-pocock-skills` once in this repo (issue tracker: local markdown in `.scratch/` is the default for solo repos).");
   if (d.github) notes.push("Branch protection (the user applies it in GitHub settings): require the `ci` check on main and block merging red PRs.");
   return { create, merge, notes, vars };

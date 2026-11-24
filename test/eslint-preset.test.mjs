@@ -27,3 +27,10 @@ test("rulesOnly works on top of a config that already registers typescript-eslin
 });
 
 test("important-modifier arbitrary value flagged", async () => assert.match(await msgs("important.tsx"), /Arbitrary Tailwind value/));
+
+test("selectors are exported for merging", async () => {
+  const { hexSelectors, arbitrarySelectors, rulesOnly } = await import(config);
+  assert.ok(hexSelectors.length > 0 && arbitrarySelectors.length > 0);
+  const entry = rulesOnly.find((c) => c.rules?.["no-restricted-syntax"]).rules["no-restricted-syntax"];
+  assert.deepEqual(entry, ["error", ...hexSelectors, ...arbitrarySelectors]);
+});

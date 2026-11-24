@@ -21,6 +21,8 @@ const FIXTURES = {
   "vite-eslintrc": { "package.json": JSON.stringify({ name: "rc", devDependencies: { vite: "7.0.0" } }), ".eslintrc.json": "{}\n" },
   "python-toolruff": { "pyproject.toml": "[project]\nname = \"p\"\n\n[tool.ruff]\nline-length = 88\n" },
   "vite-with-source": { "package.json": JSON.stringify({ name: "src", devDependencies: { vite: "7.0.0" } }), "src/a.ts": "export const a = 1;\n" },
+  "next-docs-changelog": { "package.json": JSON.stringify({ name: "dc", dependencies: { next: "16.2.7" } }), "docs/changelog.md": "# Changelog\n" },
+  "next-scripts": { "package.json": JSON.stringify({ name: "ns", scripts: { check: "npm run lint && npm test", "test:e2e": "playwright test" }, dependencies: { next: "16.2.7" } }), "CLAUDE.md": "@AGENTS.md\n", "DESIGN.md": "# Design\n" },
   system: { "app/package.json": JSON.stringify({ name: "app", devDependencies: { vite: "7.0.0" } }), "api/pyproject.toml": "[project]\nname = \"api\"\n" },
 };
 const fx = (name) => {
@@ -75,3 +77,11 @@ test("react apps keep the /states route", () => { assert.equal(planAdopt(fx("vit
 test("TS repos get a lighthouserc.cjs and a plain lhci autorun script", () => { const p = planAdopt(fx("vite-empty"), OPTS); assert.ok(p.create.some((c) => c.path === "lighthouserc.cjs")); assert.match(p.notes.join("\n"), /"lighthouse": "lhci autorun"/); });
 test("an existing lighthouserc is merged", () => { const r = fx("vite-empty"); writeFileSync(join(r, "lighthouserc.json"), "{}"); assert.ok(planAdopt(r, OPTS).merge.includes("lighthouserc.json")); });
 test("tsconfig note says to extend only while tsc stays green", () => assert.match(planAdopt(fx("vite-empty"), OPTS).notes.join("\n"), /only if `?tsc[^`]*`? stays green[\s\S]*ratchet ticket/));
+
+test("an existing docs/changelog.md is reused, not doubled", () => { const p = planAdopt(fx("next-docs-changelog"), OPTS); assert.ok(!p.create.some((c) => c.path === "CHANGELOG.md")); assert.match(p.notes.join("\n"), /History already lives in `docs\/changelog\.md`/); });
+test("rulesOnly note names the exported selectors", () => { const n = planAdopt(fx("next-existing"), OPTS).notes.join("\n"); assert.match(n, /hexSelectors/); assert.match(n, /arbitrarySelectors[^\n]*DESIGN\.md/); });
+test("next states page is dev-only via pageExtensions", () => { for (const f of ["next-export", "next-existing"]) { const p = planAdopt(fx(f), OPTS); assert.ok(p.create.some((c) => c.path === "app/(dev)/states/page.dev.tsx"), f); assert.match(p.notes.join("\n"), /pageExtensions[\s\S]*dev\.tsx/, f); } });
+test("existing scripts are kept, not replaced", () => { const n = planAdopt(fx("next-scripts"), OPTS).notes.join("\n"); assert.doesNotMatch(n, /Add to package\.json scripts:[^\n]*"check"/); assert.match(n, /Keep the existing "check", "test:e2e"/); });
+test("an identical CLAUDE.md is neither created nor merged", () => { const p = planAdopt(fx("next-scripts"), OPTS); assert.ok(!p.merge.includes("CLAUDE.md")); assert.ok(!p.create.some((c) => c.path === "CLAUDE.md")); });
+test("an existing DESIGN.md is mapped, not rewritten", () => { const n = planAdopt(fx("next-scripts"), OPTS).notes.join("\n"); assert.match(n, /DESIGN\.md exists: run the design session to map it/); assert.doesNotMatch(n, /to write DESIGN\.md/); });
+test("T2 and T3 notes git-ignore verify evidence", () => { assert.match(planAdopt(fx("vite-empty"), OPTS).notes.join("\n"), /\/\.verify\//); assert.doesNotMatch(planAdopt(fx("vite-empty"), { ...OPTS, tier: "T1" }).notes.join("\n"), /\.verify/); });

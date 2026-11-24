@@ -20,3 +20,4 @@ test("CI templates install with the repo's package manager", () => { for (const 
 test("eslint.config preset ignores build output", () => { const p = preset("ts-web/eslint.config.mjs"); for (const d of ["dist/", "out/", ".next/", "coverage/", "playwright-report/", "test-results/"]) assert.ok(p.includes(d), d); });
 test("states spec visits the templated states URL", () => assert.match(preset("ts-web/e2e/states.spec.ts"), /page\.goto\("\{\{STATES_URL\}\}"\)/));
 test("lighthouserc finds Chrome and asserts on categories", () => { const p = preset("ts-web/lighthouserc.cjs"); assert.match(p, /CHROME_PATH/); assert.match(p, /chromium\.executablePath\(\)/); assert.match(p, /categories:accessibility/); assert.match(p, /\{\{LHCI_COLLECT\}\}/); });
+test("eslint kit preset names its default export", () => assert.doesNotMatch(preset("ts-web/eslint.kit.mjs"), /export default \[/));
