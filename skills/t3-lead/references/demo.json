@@ -1,0 +1,35 @@
+{
+  "phase": "build",
+  "revision": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "jobs": [
+    {
+      "id": "slot",
+      "role": "backend",
+      "bug": true,
+      "goal": "Keep the unavailable-slot response stable.",
+      "read": [
+        "docs/booking.md"
+      ],
+      "write": [
+        "src/slots.ts",
+        "test/slots.test.ts"
+      ],
+      "accept": "One outcome for a conflicting time, unchanged response for a free time.",
+      "check": "Run the slot regression before and after the change."
+    },
+    {
+      "id": "receipt",
+      "role": "backend",
+      "goal": "Format the branch-local receipt date.",
+      "read": [
+        "docs/receipts.md"
+      ],
+      "write": [
+        "src/receipt.ts",
+        "test/receipt.test.ts"
+      ],
+      "accept": "The printed day matches the branch at midnight.",
+      "check": "Run the receipt fixtures for both sides of midnight."
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # ai-dev-kit
 
-Claude Code plugin that installs tier-based guardrails into any repo: skills `dev-kit`, `design-session`, `adopt`, plus templates, check presets and a Stop gate.
+Claude Code plugin that installs tier-based guardrails into any repo: skills `dev-kit`, `design-session`, `adopt`, `t3-lead`, plus templates, check presets and a Stop gate.
 
 ## Commands
 - `npm test`: unit and integration tests (`node --test test/`).
@@ -16,3 +16,7 @@ Claude Code plugin that installs tier-based guardrails into any repo: skills `de
 ## Pointers
 - Usage: `README.md`
 - Decisions: `docs/adr/`, rejected ideas: `.out-of-scope/`
+
+
+## Team mode
+For requested T3 team work use `skills/t3-lead/SKILL.md`. Start with the ticket handover, verify current providers and alternate Codex and Antigravity within project permissions. A worker follows its scoped brief without starting more agents. Keep the candidate stable during review.

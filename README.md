@@ -1,6 +1,16 @@
 # ai-dev-kit
 
-Tier-based guardrails for AI coding agents, packaged as a Claude Code plugin.
+Tier-based guardrails for solo work and scoped T3 engineering teams.
+
+## T3 team mode
+
+Link `skills/t3-lead` into your agent skills directory. Run from the intended repository. Open T3 with a strong lead model and ask `$t3-lead` to plan or execute an explicitly delegated task. A worker gets one job, an assigned scope and one selected pstack principle. Independent writers use isolated T3 worktrees. Inspectors, code reviewers, QA, Security and DevOps report separately.
+
+The lead alternates Codex and Antigravity workers, subject to live availability and project permission. See [dispatch](skills/t3-lead/references/dispatch.md), [handover](skills/t3-lead/references/handover.md) and [delivery lifecycle](skills/t3-lead/references/lifecycle.md). The CLI prepares packets and assesses review completeness. The T3 lead calls the delegation tools. It does not automatically release changes.
+
+Run `node skills/t3-lead/scripts/dispatch.mjs --demo` for an offline example with synthetic inputs. Local shared memory remains outside the tracked tree. For UI polish use [heydamir/unslop](https://github.com/heydamir/unslop) with owner-provided references.
+
+## Claude Code plugin
 
 - `adopt` (type `/ai-dev-kit:adopt`): installs AGENTS.md, CODING_STANDARDS.md, check presets, pre-commit and CI into a repo, never overwriting a file.
 - `dev-kit`: runs every coding task at the depth its tier and size need, with forced stops and a verification gate.

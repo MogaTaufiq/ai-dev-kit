@@ -9,7 +9,7 @@ Tier decisions: none yet
 Rules for any coding agent in this repo. Read this file at the start of every session.
 
 ## Session start
-1. `git fetch` and pull before reading or changing code. Work often lands from other sessions.
+1. Check the branch, HEAD and working tree. Fetch relevant upstream refs when needed. Coordinate base changes with the lead.
 2. Read this file, then the progress file if one exists.
 
 ## Definition of Done (required in every plan)

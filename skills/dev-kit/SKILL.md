@@ -1,15 +1,17 @@
 ---
 name: dev-kit
-description: Run any coding task in a repo whose AGENTS.md starts with "Tier:". Sizes the task, picks its workflow, holds the forced stops, and proves the work before it is called done.
+description: Run any coding task in a repo whose AGENTS.md starts with "Tier:". For solo work. Skip this router when t3-lead or a scoped worker brief already owns the task.
 ---
 
 # dev-kit
 
 The repo's own files hold the rules: `AGENTS.md` (tier, Definition of Done, `## Forced stops`, Spec extras), `CODING_STANDARDS.md` (review rules and the UI slop checklist) and `DESIGN.md` (design system and flows). This skill is the order you run them in.
 
+A T3 team follows its own dispatch brief and the same repo checks and forced stops. Do not start a second routing loop.
+
 ## 1. Session start
 1. Work from a session opened in the repo itself. The Stop gate checks only the session's working directory, so changes made in another folder are not gated: suggest starting a session there.
-2. `git fetch` and pull.
+2. Check the branch, HEAD and working tree. Fetch relevant refs if needed. Keep the agreed base stable during team work.
 3. Read `AGENTS.md`, plus the progress file when the work spans sessions.
 
 Done when you can name the tier and the three Definition of Done commands.
