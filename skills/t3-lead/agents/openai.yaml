@@ -1,0 +1,4 @@
+interface:
+  display_name: "T3 Team Lead"
+  short_description: "Plan work and dispatch scoped engineering roles"
+  default_prompt: "Use $t3-lead to plan this issue and identify independent owners and evidence."

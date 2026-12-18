@@ -9,7 +9,7 @@ Tier decisions: none yet
 Rules for any coding agent in this repo. Read this file at the start of every session.
 
 ## Session start
-1. `git fetch` and pull before reading or changing code. Work often lands from other sessions.
+1. Check the branch, HEAD and working tree. Fetch relevant upstream refs when needed. Coordinate base changes with the lead.
 2. Read this file, then the progress file if one exists.
 
 ## Definition of Done (required in every plan)
@@ -53,11 +53,12 @@ Every spec also has:
 - `## Flow map`: each flow's screens, steps, fields and states (empty, loading, error, success). Add nothing outside it; ask instead. Standard flows (sign-up, login, forgot password, email verification, checkout or payment, logout, profile settings, search and filter) may follow common conventions, each marked `assumed`.
 - Data sources: each source and its owner. Read one real payload before building on it.
 
-A ticket that hits a forced stop carries a `Forced stop: <which>` line.
+Every ticket has a `Verification:` line naming the commands that prove it. A ticket that hits a forced stop also carries a `Forced stop: <which>` line.
 
 ## Pitfalls
 | Pitfall | Do instead |
 |---|---|
+| ESLint fails with "suppressions left that do not occur anymore" | You fixed a baselined violation: run `npx eslint . --prune-suppressions` in the same change |
 
 ## Pointers
 - Design system and flows: `DESIGN.md`

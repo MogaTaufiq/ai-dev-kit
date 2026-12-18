@@ -8,8 +8,10 @@ const MAX_UNTRACKED_BYTES = 1_000_000;
 
 const git = (cwd, args) => execFileSync("git", args, { cwd, stdio: ["ignore", "pipe", "ignore"], maxBuffer: 50e6 }).toString();
 
+const normalize = (text) => text.replace(/^\uFEFF/, "").replace(/\r/g, "");
+
 export function readTaskCommand(agentsMd) {
-  const m = agentsMd.match(/^Per task\s*:\s*(.+)$/m);
+  const m = normalize(agentsMd).match(/^Per task\s*:\s*(.+)$/m);
   return m ? m[1].trim() : null;
 }
 
@@ -25,7 +27,7 @@ export function isKitRepo(cwd) {
   const root = repoRoot(cwd);
   if (!root) return false;
   const file = join(root, "AGENTS.md");
-  return existsSync(file) && TIER_LINE.test(readFileSync(file, "utf8").split("\n")[0]);
+  return existsSync(file) && TIER_LINE.test(normalize(readFileSync(file, "utf8")).split("\n")[0]);
 }
 
 export function treeHash(cwd) {

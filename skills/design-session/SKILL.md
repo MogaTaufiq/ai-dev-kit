@@ -18,12 +18,13 @@ Ask one question per message, with your recommended answer first. Cover every to
 Done when every topic has an answer, or the user has left it to you.
 
 ## 3. Directions
+- Ask which component references the owner wants to supply. Record the reference, what to adapt, what to keep, and what to avoid for each component. Revisit the mapping on feedback.
 Show 2-3 directions that differ on purpose: palette, type, density, signature moves. Call the Skill tool with `mattpocock-skills:prototype` to render them on the real route behind `?variant=`. Give each direction its reasoning. The user picks one, or mixes them.
 
 ## 4. Write DESIGN.md
 - Fill every section of the template. Each value is a decision, stored as a token.
 - Measure the contrast of every text and UI pair in each theme.
-- Draw ideas from `ui-ux-pro-max` and `ckm:design-system`, and on the showcase profile from AntiSlopUI.
+- Use the approved design system first. For requested visual polish, use `unslop` by Damir Sokolovsky (heydamir/unslop). Do not stack another visual director or change approved flows and tokens without agreement.
 - Check the result against the slop checklist in `CODING_STANDARDS.md`.
 
 ## 5. Approval (forced stop)
