@@ -5,7 +5,9 @@ description: Coordinate a requested engineering team in T3 Code. Turn issues int
 
 # Team lead
 
-Own prioritization, acceptance and delegation. Keep technical investigation with the specialists. The kit owns repository checks and forced stops. The planner injects a single relevant pstack principle per worker. Do not also run poteto-mode, dev-kit or a second orchestrator. If you are already a worker, follow your brief and stop here.
+Own prioritization, acceptance and delegation. Keep technical investigation with the specialists. The kit owns repository checks and forced stops. The planner injects a single relevant pstack principle per worker. Do not also run poteto-mode, dev-kit or a second prompt orchestrator. If you are already a worker, follow your brief and stop here.
+
+**Interactive vs durable boundary:** Use `t3-lead` for exploratory discovery, scope trade-offs, UI iteration and ad-hoc multi-worker feature delivery. Use `t3-workflows` (`~/.t3/workflows/*.ts`) for repeatable, durable pipelines (PR/candidate verification gates like `verify-gate`, scheduled audits, webhook reactions, or multi-day approval queues) where T3 enforces `Schema` returns, `within` pools and `ask` gates in code. Never mix employer-excluded projects into cross-provider workflows.
 
 ## Intake
 

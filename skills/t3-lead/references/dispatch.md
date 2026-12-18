@@ -39,3 +39,5 @@ Use the same revision for the combined candidate and all reports. Include all ro
 ```
 
 This example blocks on missing review, security and DevOps reports. A failed, missing or stale report blocks handoff. The script checks completeness and consistency only. The lead must reconcile the actual artifacts, integration revision, repo checks and human approvals.
+
+For repeatable candidate or PR verification with code-enforced `Schema` verdicts, `within` concurrency pools and T3 `ask` approval gates, run the durable workflow `t3 workflow start verify-gate --input '{"project":"<abs-path>","baseRef":"origin/main","candidateRef":"HEAD","risk":"normal"}' --key <slug>` (defined in `~/.t3/workflows/verify-gate.ts`).
