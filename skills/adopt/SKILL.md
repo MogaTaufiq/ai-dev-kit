@@ -25,7 +25,7 @@ While adopt is in progress the per-task check can be red, for example before the
    - the ratchet baseline, once dependencies are installed
    - `/setup-matt-pocock-skills`: tell the user to run it, since no skill can call it
    - branch protection, which the user applies
-5. **Report** which reused skills the tier needs but this session lacks: `mattpocock-skills` (`grill-with-docs`, `to-spec`, `to-tickets`, `implement-spec`, `tdd`, `code-review`, `retro`). For a requested T3 team check `t3-lead`. For UI polish check `unslop` from heydamir. Do not install them.
+5. **Report** which reused skills the tier needs but this session lacks: `mattpocock-skills` (`grill-with-docs`, `to-spec`, `to-tickets`, `implement-spec`, `tdd`, `code-review`, `retro`). For a requested T3 team check `t3-lead` (and `t3-workflows` when durable verification pipelines are used). For UI polish check `unslop` from heydamir. Do not install them.
 6. **Prove the verify skill** (T2 and T3). Fill `.claude/skills/verify-<app>/` from this repo, then run it once end to end. This step is done when the evidence exists under `.verify/evidence/`.
 7. **Re-runs.** On a tier upgrade or a kit update, run `plan` again. New files are created; existing ones come back as merge diffs.
 
