@@ -107,15 +107,29 @@ function validateWave({phase, jobs}) {
   }
 }
 
+function rolePlaybook(role, polish) {
+  const raw = readFileSync(new URL("../references/workers/" + role + ".md", import.meta.url), "utf8");
+  const withoutRefs = raw.split(/\n## GitHub references\b/)[0].trim();
+  if (role === "frontend" && !polish) {
+    return withoutRefs
+      .split("\n")
+      .filter((line) => !/unslop/i.test(line))
+      .join("\n")
+      .trim();
+  }
+  return withoutRefs;
+}
+
 function packet(j, plan, target) {
   const build = plan.phase==="build";
   const [rule, duty] = cards[j.role];
   const principle = j.bug && !reviewers.includes(j.role) ? "fix-root-causes" : rule;
   const guide = readFileSync(new URL("../references/pstack/"+principle+".md",import.meta.url),"utf8").split("\n---\n")[1].trim();
+  const playbook = rolePlaybook(j.role, Boolean(j.polish));
   const task = [
     "ai-dev-kit worker "+j.id+" ("+j.role+"). "+duty,
     "Start at "+plan.revision+". Check HEAD and local changes first. Stop on a mismatched base or unrelated edits in scope.",
-    "Follow mandatory repo rules and forced stops. Use only this role brief and the supplied principle. No delegation, installation, external writes, releases or live data.",
+    "Follow mandatory repo rules and forced stops. Use only this role brief, the role playbook and the supplied principle. No delegation, installation, external writes, releases or live data.",
     "Goal: "+j.goal,
     "Context: "+j.read.join(", "),
     build ? "Write only: "+j.write.join(", ")+". Reproduce or add the failing test first where applicable. Keep changes in your assigned checkout. Return a local commit only if authorized." : "Strictly read-only. Do not edit files. Use existing artifacts or disposable test output only.",
@@ -123,6 +137,7 @@ function packet(j, plan, target) {
     "Verification: "+j.check,
     j.polish ? "For UI polish only use heydamir/unslop with the supplied component references. Preserve approved flow and tokens." : "",
     "Return at most 150 words. Include id, role, actual revision, changed paths, status (pass/failed/blocked), observed evidence with location, residual risk and untested items. Mark missing evidence blocked.",
+    "Role playbook:\n"+playbook,
     "pstack · Lauren Tan (MIT)\n"+guide
   ].filter(Boolean).join("\n");
   return {title:j.role+" / "+j.id,role:build?"implementation":j.role==="qa"?"test":plan.phase==="inspect"?"research":"review",

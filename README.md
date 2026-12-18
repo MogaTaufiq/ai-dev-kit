@@ -4,7 +4,7 @@ Tier-based guardrails for solo work and scoped T3 engineering teams.
 
 ## T3 team mode
 
-Link `skills/t3-lead` into your agent skills directory. Run from the intended repository. Open T3 with a strong lead model and ask `$t3-lead` to plan or execute an explicitly delegated task. A worker gets one job, an assigned scope and one selected pstack principle. Independent writers use isolated T3 worktrees. Inspectors, code reviewers, QA, Security and DevOps report separately.
+Link `skills/t3-lead` into your agent skills directory. Run from the intended repository. Open T3 with a strong lead model and ask `$t3-lead` to plan or execute an explicitly delegated task. A worker gets one job, an assigned scope, one role playbook from `skills/t3-lead/references/workers/` and one selected pstack principle. Independent writers use isolated T3 worktrees. Inspectors, code reviewers, QA, Security and DevOps report separately.
 
 The lead alternates Codex and Antigravity workers, subject to live availability and project permission. See [dispatch](skills/t3-lead/references/dispatch.md), [handover](skills/t3-lead/references/handover.md), [delivery lifecycle](skills/t3-lead/references/lifecycle.md) and [durable workflows](skills/t3-lead/references/workflows.md). The CLI prepares packets and assesses review completeness. The T3 lead calls the delegation tools. It does not automatically release changes.
 

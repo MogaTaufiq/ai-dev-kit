@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const {
   workflow,
@@ -93,6 +94,7 @@ const PreflightResult = Schema.Struct({
   clean: Schema.Boolean,
   changedFiles: Schema.Array(Schema.String),
   diffStat: Schema.String,
+  playbooks: Schema.Record(Schema.String, Schema.String),
   models: Schema.Struct({
     codexWorker: ModelTargetSchema,
     codexEscalation: ModelTargetSchema,
@@ -263,6 +265,31 @@ const threadIdOf = (thread: unknown): string | null => {
   return null;
 };
 
+const loadWorkerPlaybooks = (
+  roles: ReadonlyArray<"review" | "qa" | "security" | "devops">,
+): Record<string, string> => {
+  const candidates: Array<string> = [];
+  try {
+    const selfPath = realPathSafe(fileURLToPath(import.meta.url));
+    candidates.push(resolve(dirname(selfPath), "../../skills/t3-lead/references/workers"));
+  } catch {
+    // Ignore when executed in a synthetic loader without a file URL.
+  }
+  candidates.push(join(homedir(), ".agents", "skills", "t3-lead", "references", "workers"));
+
+  const out: Record<string, string> = {};
+  for (const role of roles) {
+    for (const dir of candidates) {
+      const file = join(dir, `${role}.md`);
+      if (existsSync(file)) {
+        out[role] = readFileSync(file, "utf8").split(/\n## GitHub references\b/)[0].trim();
+        break;
+      }
+    }
+  }
+  return out;
+};
+
 const runGit = (cwd: string, args: ReadonlyArray<string>): string =>
   execFileSync("git", [...args], { cwd, encoding: "utf8" }).trim();
 
@@ -284,6 +311,7 @@ const buildRoleBrief = (
     changedFiles: ReadonlyArray<string>;
     diffStat: string;
     ticket?: string;
+    playbook?: string;
   },
 ): string => {
   const fileList =
@@ -342,7 +370,8 @@ const buildRoleBrief = (
     ].join("\n"),
   };
 
-  return `${header}\n\n${duties[role]}`;
+  const playbookBlock = info.playbook ? `\n\nRole playbook (ai-dev-kit):\n${info.playbook}` : "";
+  return `${header}\n\n${duties[role]}${playbookBlock}`;
 };
 
 const runRoleWithEscalation = (
@@ -511,6 +540,7 @@ export const verifyGate = workflow(
             clean: false,
             changedFiles: [],
             diffStat: "",
+            playbooks: {},
             models,
           };
         }
@@ -529,6 +559,7 @@ export const verifyGate = workflow(
             clean: false,
             changedFiles: [],
             diffStat: "",
+            playbooks: {},
             models,
           };
         }
@@ -554,6 +585,7 @@ export const verifyGate = workflow(
             clean,
             changedFiles: [],
             diffStat: "",
+            playbooks: {},
             models,
           };
         }
@@ -568,6 +600,7 @@ export const verifyGate = workflow(
           .map((s) => s.trim())
           .filter((s) => s.length > 0);
         const diffStat = runGit(projectPath, ["diff", "--stat", `${baseSha}..${candidateSha}`]);
+        const playbooks = loadWorkerPlaybooks(requiredRolesFor(risk));
 
         return {
           ok: true,
@@ -582,6 +615,7 @@ export const verifyGate = workflow(
           clean,
           changedFiles,
           diffStat,
+          playbooks,
           models,
         };
       }),
@@ -617,14 +651,14 @@ export const verifyGate = workflow(
         runRoleWithEscalation(
           "review",
           preflight.projectPath,
-          buildRoleBrief("review", context),
+          buildRoleBrief("review", { ...context, playbook: preflight.playbooks.review }),
           preflight.candidateSha,
           preflight.models,
         ),
         runRoleWithEscalation(
           "qa",
           preflight.projectPath,
-          buildRoleBrief("qa", context),
+          buildRoleBrief("qa", { ...context, playbook: preflight.playbooks.qa }),
           preflight.candidateSha,
           preflight.models,
         ),
@@ -639,7 +673,7 @@ export const verifyGate = workflow(
         runRoleWithEscalation(
           "security",
           preflight.projectPath,
-          buildRoleBrief("security", context),
+          buildRoleBrief("security", { ...context, playbook: preflight.playbooks.security }),
           preflight.candidateSha,
           preflight.models,
         ),
@@ -650,7 +684,7 @@ export const verifyGate = workflow(
         runRoleWithEscalation(
           "devops",
           preflight.projectPath,
-          buildRoleBrief("devops", context),
+          buildRoleBrief("devops", { ...context, playbook: preflight.playbooks.devops }),
           preflight.candidateSha,
           preflight.models,
         ),

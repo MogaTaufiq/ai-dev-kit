@@ -21,6 +21,7 @@ The kit ships a generic, repository-agnostic verification gate at `presets/t3-wo
   - `operational` → adds Wave 2 DevOps (Codex).
   - `release` → adds Wave 2 Security + DevOps in parallel.
 - **Model configuration:** reads optional `~/.config/ai-dev-kit/team.json` (`worker`, `antigravity`, `codexEscalation`, `antigravityEscalation`) with defaults `codex/gpt-6-luna` → `gpt-6.3-astra` and `antigravity/gemini-4-hydrogen` → `gemini-4-neon`.
+- **Shared role playbooks:** loads `skills/t3-lead/references/workers/<role>.md` inside `preflight` (same source of truth as `dispatch.mjs`) and strips the `GitHub references` footer to keep worker prompts lean.
 - **Employer isolation:** preflight checks `~/.config/ai-dev-kit/exclude` (including linked worktree `gitdir`) and stops before starting any agent.
 - **Optional PR trigger:** list opted-in personal repository paths under `{"prProjects": ["/abs/path"]}` in `~/.config/ai-dev-kit/workflows.json`. Excluded paths are ignored automatically.
 

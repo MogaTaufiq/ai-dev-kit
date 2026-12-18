@@ -211,3 +211,24 @@ test("verification of release candidates needs the current clean tree",()=>{
   const verify={revision,phase:"verify",jobs:[{...task("code","review"),write:[]}]};
   assert.throws(()=>run(verify,cwd),/clean/);
 });
+
+test("every worker role has a compact GitHub-referenced playbook injected without bloating briefs",()=>{
+  const roles=["backend","database","frontend","review","qa","security","devops"];
+  for(const role of roles){
+    const raw=readFileSync(new URL(`../skills/t3-lead/references/workers/${role}.md`,import.meta.url),"utf8");
+    const lines=raw.trimEnd().split("\n").length;
+    assert.doesNotMatch(raw,/^---\n/,`${role}.md must not be a registered skill with frontmatter`);
+    assert.ok(lines>=25 && lines<=45,`${role}.md is ${lines} lines, expected 25-45`);
+    for(const heading of ["## Invoke only when relevant","## Anti-failure checklist","## Output contract","## GitHub references"]){
+      assert.ok(raw.includes(heading),`${role}.md missing ${heading}`);
+    }
+    assert.match(raw,/https:\/\/github\.com\//,`${role}.md must cite verified GitHub references`);
+  }
+  const [backendPacket]=run({...input,jobs:[task("slots","backend")]});
+  assert.match(backendPacket.task,/Role playbook:/);
+  assert.match(backendPacket.task,/## Anti-failure checklist/);
+  assert.doesNotMatch(backendPacket.task,/## GitHub references/);
+  const [reviewPacket]=run({...input,phase:"verify",jobs:[{...task("code","review"),write:[]}]});
+  assert.match(reviewPacket.task,/full definition of every referenced schema, helper, or callee/i);
+  assert.doesNotMatch(reviewPacket.task,/## GitHub references/);
+});
