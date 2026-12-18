@@ -30,6 +30,7 @@ test("verify-gate preset enforces employer exclusions, team.json models, concurr
   assert.match(src, /ask\("decision"/);
   assert.match(src, /Option\.isNone\(answer\)/);
   assert.match(src, /residualRisk/);
+  assert.match(src, /read the full definition of every referenced schema, helper, or callee/i);
   assert.match(src, /Effect\.gen\(function\*\s*\(\)\s*\{\s*const recordedAt = new Date\(\)\.toISOString\(\)/);
 });
 

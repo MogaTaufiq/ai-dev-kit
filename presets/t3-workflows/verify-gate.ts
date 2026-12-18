@@ -317,8 +317,9 @@ const buildRoleBrief = (
       `Your focus (Code Review):`,
       `1. Inspect \`git diff ${info.baseSha}..${info.candidateSha}\` and touched modules.`,
       `2. Check correctness, domain invariants, error handling, unintended regressions, edge cases, and adherence to repository rules (AGENTS.md / CODING_STANDARDS.md / DESIGN.md if present).`,
-      `3. Flag concrete defects, contract breaks, or missing tests with file path and line number.`,
-      `4. Return \`status: "failed"\` on blocking defects, \`"blocked"\` if inspection could not complete, or \`"pass"\` if ready.`,
+      `3. Before reporting ANY defect or \`status: "failed"\`, open and read the full definition of every referenced schema, helper, or callee (never assume a schema rejects an optional field or a callee throws without reading its implementation). Quote the exact contradicting file path and line number in \`evidence\`.`,
+      `4. Flag concrete, verified defects, contract breaks, or missing tests with file path and line number.`,
+      `5. Return \`status: "failed"\` only on verified blocking defects, \`"blocked"\` if inspection could not complete, or \`"pass"\` if ready.`,
     ].join("\n"),
     qa: [
       `Your focus (QA Verification):`,
