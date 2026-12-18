@@ -833,6 +833,11 @@ const formatPrComment = (
   ].join("\n");
 };
 
+const isWorkerIntegrationPr = (baseRef: string, candidateRef: string): boolean => {
+  const isDefaultBase = baseRef === "origin/main" || baseRef === "origin/master";
+  return !isDefaultBase && candidateRef.startsWith("origin/worker/");
+};
+
 const prProjects = loadPrProjects();
 
 if (prProjects.length > 0) {
@@ -894,6 +899,12 @@ if (prProjects.length > 0) {
             };
           }),
         );
+
+        if (isWorkerIntegrationPr(fetched.baseRef, fetched.candidateRef)) {
+          return yield* stop(
+            `Skipped worker integration PR (${fetched.candidateRef} -> ${fetched.baseRef}); reconciled by t3-lead.`,
+          );
+        }
 
         const gateRun = yield* invoke(
           "run-verify-gate",

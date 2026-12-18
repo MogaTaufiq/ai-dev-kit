@@ -232,3 +232,28 @@ test("every worker role has a compact GitHub-referenced playbook injected withou
   assert.match(reviewPacket.task,/full definition of every referenced schema, helper, or callee/i);
   assert.doesNotMatch(reviewPacket.task,/## GitHub references/);
 });
+
+test("build workers must open a PR with task-aligned message and never self-merge; readers stay read-only",()=>{
+  const [buildPacket]=run({...input,baseBranch:"feat/prj-21",jobs:[task("slots","backend")]});
+  assert.match(buildPacket.task,/PR/i);
+  assert.match(buildPacket.task,/feat\/prj-21/);
+  assert.match(buildPacket.task,/never push directly to main|never self-merge/i);
+  assert.match(buildPacket.task,/PR\/commit message/i);
+  assert.match(buildPacket.task,/no git remote/i);
+  assert.throws(()=>run({...input,baseBranch:"../bad",jobs:[task("slots","backend")]}),/baseBranch/);
+  assert.throws(()=>run({...input,baseBranch:"-bad",jobs:[task("slots","backend")]}),/baseBranch/);
+  assert.throws(()=>run({...input,phase:"verify",baseBranch:"feat/x",jobs:[{...task("qa","qa"),write:[]}]}),/baseBranch/);
+  const [readPacket]=run({...input,phase:"inspect",jobs:[{...task("slots","backend"),write:[]}]});
+  assert.doesNotMatch(readPacket.task,/open a PR/i);
+  for(const role of ["backend","frontend","database"]){
+    const raw=readFileSync(new URL(`../skills/t3-lead/references/workers/${role}.md`,import.meta.url),"utf8");
+    assert.match(raw,/PR/i,`${role}.md must specify PR handoff`);
+    assert.match(raw,/self-merge|merge your own/i,`${role}.md must forbid self-merge`);
+  }
+  const skill=readFileSync(new URL("../skills/t3-lead/SKILL.md",import.meta.url),"utf8");
+  assert.match(skill,/auto-merge/i);
+  assert.match(skill,/forced stop/i);
+  const adr=readFileSync(new URL("../docs/adr/0004-worker-pr-and-lead-merge.md",import.meta.url),"utf8");
+  assert.match(adr,/auto-merge/i);
+  assert.match(adr,/CI\/CD/i);
+});

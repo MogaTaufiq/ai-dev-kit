@@ -50,3 +50,9 @@ test("durable workflow best practices are documented across ADR, README and t3-l
   assert.match(skill, /references\/workflows\.md/);
   assert.match(readme, /docs\/adr\/0003-t3-durable-workflows\.md/);
 });
+
+test("verify-gate PR trigger skips worker sub-PRs targeting non-default integration branches", () => {
+  const src = workflowSrc();
+  assert.match(src, /isWorkerIntegrationPr/);
+  assert.match(src, /origin\/worker\//);
+});

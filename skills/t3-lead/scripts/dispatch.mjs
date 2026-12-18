@@ -73,8 +73,27 @@ function scope(path) {
 }
 const overlaps = (a,b) => a===b || a.startsWith(b+"/") || b.startsWith(a+"/");
 
-function validateWave({phase, jobs}) {
+function branchName(ref) {
+  requireValid(
+    text(ref, 120) &&
+      /^[A-Za-z0-9._/-]+$/.test(ref) &&
+      !ref.startsWith("-") &&
+      !ref.startsWith("/") &&
+      !ref.endsWith("/") &&
+      !ref.endsWith(".lock") &&
+      !ref.includes("..") &&
+      !ref.includes("//"),
+    "baseBranch"
+  );
+  return ref;
+}
+
+function validateWave({phase, jobs, baseBranch}) {
   const build = phase==="build";
+  if (baseBranch !== undefined) {
+    requireValid(build, "baseBranch");
+    branchName(baseBranch);
+  }
   const max = phase==="verify" ? 3 : 2;
   requireValid(Array.isArray(jobs) && jobs.length && jobs.length<=max, "wave size");
   const ids = new Set();
@@ -107,17 +126,17 @@ function validateWave({phase, jobs}) {
   }
 }
 
-function rolePlaybook(role, polish) {
+function rolePlaybook(role, polish, build) {
   const raw = readFileSync(new URL("../references/workers/" + role + ".md", import.meta.url), "utf8");
   const withoutRefs = raw.split(/\n## GitHub references\b/)[0].trim();
+  let lines = withoutRefs.split("\n");
   if (role === "frontend" && !polish) {
-    return withoutRefs
-      .split("\n")
-      .filter((line) => !/unslop/i.test(line))
-      .join("\n")
-      .trim();
+    lines = lines.filter((line) => !/unslop/i.test(line));
   }
-  return withoutRefs;
+  if (!build) {
+    lines = lines.filter((line) => !/\bPR\b|self-merge/i.test(line));
+  }
+  return lines.join("\n").trim();
 }
 
 function packet(j, plan, target) {
@@ -125,18 +144,28 @@ function packet(j, plan, target) {
   const [rule, duty] = cards[j.role];
   const principle = j.bug && !reviewers.includes(j.role) ? "fix-root-causes" : rule;
   const guide = readFileSync(new URL("../references/pstack/"+principle+".md",import.meta.url),"utf8").split("\n---\n")[1].trim();
-  const playbook = rolePlaybook(j.role, Boolean(j.polish));
+  const playbook = rolePlaybook(j.role, Boolean(j.polish), build);
+  const targetBranch = plan.baseBranch ? "`" + plan.baseBranch + "`" : "the assigned integration/base branch";
   const task = [
     "ai-dev-kit worker "+j.id+" ("+j.role+"). "+duty,
     "Start at "+plan.revision+". Check HEAD and local changes first. Stop on a mismatched base or unrelated edits in scope.",
-    "Follow mandatory repo rules and forced stops. Use only this role brief, the role playbook and the supplied principle. No delegation, installation, external writes, releases or live data.",
+    build
+      ? "Follow mandatory repo rules and forced stops. Use only this role brief, the role playbook and the supplied principle. No delegation, installation, releases, live data or external writes outside your worker branch PR."
+      : "Follow mandatory repo rules and forced stops. Use only this role brief, the role playbook and the supplied principle. No delegation, installation, external writes, releases or live data.",
     "Goal: "+j.goal,
     "Context: "+j.read.join(", "),
-    build ? "Write only: "+j.write.join(", ")+". Reproduce or add the failing test first where applicable. Keep changes in your assigned checkout. Return a local commit only if authorized." : "Strictly read-only. Do not edit files. Use existing artifacts or disposable test output only.",
+    build
+      ? "Write only: "+j.write.join(", ")+". Reproduce or add the failing test first where applicable. Keep changes in your assigned checkout. Push your worker branch and open a PR into "+targetBranch+" (never push directly to main or self-merge); if the repo has no git remote, return a clean local branch commit instead."
+      : "Strictly read-only. Do not edit files. Use existing artifacts or disposable test output only.",
+    build
+      ? "PR/commit message must map directly to job "+j.id+": goal, acceptance criteria, changed paths, verification commands with observed results and residual risk so the lead can verify task match before merging."
+      : "",
     "Acceptance: "+j.accept,
     "Verification: "+j.check,
     j.polish ? "For UI polish only use heydamir/unslop with the supplied component references. Preserve approved flow and tokens." : "",
-    "Return at most 150 words. Include id, role, actual revision, changed paths, status (pass/failed/blocked), observed evidence with location, residual risk and untested items. Mark missing evidence blocked.",
+    build
+      ? "Return at most 150 words. Include id, role, actual revision, PR URL or branch, changed paths, status (pass/failed/blocked), observed evidence with location, residual risk and untested items. Mark missing evidence blocked."
+      : "Return at most 150 words. Include id, role, actual revision, changed paths, status (pass/failed/blocked), observed evidence with location, residual risk and untested items. Mark missing evidence blocked.",
     "Role playbook:\n"+playbook,
     "pstack · Lauren Tan (MIT)\n"+guide
   ].filter(Boolean).join("\n");
@@ -168,7 +197,8 @@ function gate({reports,required,revision,risk,authors}) {
 
 function dispatch(plan, demo) {
   const allowed = plan?.phase==="gate" ? ["reports","required","risk","authors"]
-    : plan?.phase==="handover" ? ["ticket","version","provider","model","decision","evidence","risk","next"] : ["jobs"];
+    : plan?.phase==="handover" ? ["ticket","version","provider","model","decision","evidence","risk","next"]
+    : plan?.phase==="build" ? ["jobs","baseBranch"] : ["jobs"];
   fields(plan, ["phase","revision",...allowed]);
   requireValid(typeof plan.revision==="string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(plan.revision),"revision");
   if (!demo) checkHead(plan.revision,plan.phase);

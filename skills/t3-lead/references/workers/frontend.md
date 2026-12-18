@@ -13,6 +13,8 @@ Do not change unrelated flows or rewrite approved design tokens and patterns.
 - Check keyboard use, labels, focus, and feedback on changed interactions.
 
 ## Output contract
+Push your worker branch and open a PR to the assigned integration/base branch (never push directly to main or self-merge; fall back to a local branch commit if no git remote exists).
+Make the PR/commit message map cleanly to the assigned goal, acceptance criteria, changed paths, checks run, and residual risk.
 Return id, role, revision, changed paths, and status: pass, failed, or blocked.
 Include observed evidence with file/command, residual risk, and untested items.
 Keep the report under 150 words; distinguish observed facts from assumptions.
