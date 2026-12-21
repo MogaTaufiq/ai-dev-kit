@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { decide, markerPath, readTaskCommand, runCheck } from "../scripts/lib/gate.mjs";
+import { decide, isKitRepo, markerPath, readTaskCommand, runCheck } from "../scripts/lib/gate.mjs";
 import { writeFileSync, symlinkSync } from "node:fs";
 import { tmpRepo } from "./helpers/tmp.mjs";
 
@@ -72,3 +72,6 @@ test("runCheck kills the whole process group on timeout", async () => {
   assert.throws(() => process.kill(pid, 0), /ESRCH/);
 });
 test("decide: read-only subagent is allowed without running the check", () => assert.deepEqual(decide({ ...base, readOnly: true }), { action: "allow" }));
+
+test("gate reads a CRLF + BOM AGENTS.md", () => assert.equal(readTaskCommand("\uFEFFTier: T2 (since 2026-11-20)\r\nPer task : npm run check\r\n"), "npm run check"));
+test("a CRLF + BOM AGENTS.md is still a kit repo", () => { const r = tmpRepo({ "AGENTS.md": "\uFEFFTier: T2 (since 2026-11-20)\r\nPer task : true\r\n" }); execFileSync("git", ["init", "-q"], { cwd: r }); assert.equal(isKitRepo(r), true); });

@@ -10,6 +10,12 @@ export function checkSpecs(repo) {
   const out = [];
   for (const feature of readdirSync(scratch, { withFileTypes: true })) {
     if (!feature.isDirectory()) continue;
+    const issues = join(scratch, feature.name, "issues");
+    if (existsSync(issues)) {
+      for (const ticket of readdirSync(issues).filter((f) => f.endsWith(".md"))) {
+        if (!/^Verification:/m.test(readFileSync(join(issues, ticket), "utf8"))) out.push(`.scratch/${feature.name}/issues/${ticket} has no "Verification:" line (AGENTS.md, Spec extras)`);
+      }
+    }
     const spec = join(scratch, feature.name, "spec.md");
     if (!existsSync(spec)) continue;
     const text = readFileSync(spec, "utf8");

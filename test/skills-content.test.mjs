@@ -20,3 +20,7 @@ test("adopt runs plan before apply and never overwrites", () => { const b = body
 
 test("adopt opens each question with the STOP escape", () => assert.ok(body("adopt").includes("[STOP: adopt in progress]")));
 test("design-session calls prototype by its namespaced name", () => assert.match(body("design-session"), /Call the Skill tool with `mattpocock-skills:prototype`/));
+test("adopt proves verify-<app> once", () => assert.match(body("adopt"), /run it once end to end[\s\S]*evidence/i));
+test("guardrails reference covers pruning suppressions", () => assert.match(readFileSync(`${dir("dev-kit")}/references/guardrails.md`, "utf8"), /--prune-suppressions/));
+test("dev-kit says the Stop gate only checks the session folder", () => assert.match(body("dev-kit"), /Stop gate checks only the session's working directory/));
+test("guardrails say an encoded rule keeps its scope", () => assert.match(readFileSync(`${dir("dev-kit")}/references/guardrails.md`, "utf8"), /keep the rule's scope/));
